@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📊 Relatório de Bipagem</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #0a0a1a; --bg-secondary: #12122a;
+            --glass-bg: rgba(255,255,255,0.06); --glass-border: rgba(255,255,255,0.1);
+            --glass-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            --accent-blue: #00b4d8; --accent-cyan: #00f5d4; --accent-purple: #7b2ff7;
+            --accent-green: #00c853; --accent-orange: #ff9800; --accent-red: #f44336;
+            --text-primary: #e8e8f0; --text-secondary: #a0a0b8;
+            --radius: 16px;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, var(--bg-primary) 0%, #0d0d2b 50%, #1a0a2e 100%);
+            color: var(--text-primary); min-height: 100vh;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+        .header { text-align: center; margin-bottom: 24px; }
+        .header h1 { font-size: 1.8rem; margin-bottom: 8px; }
+        .header p { color: var(--text-secondary); }
+
+        /* ===== FILTERS ===== */
+        .filters {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 24px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+        }
+        .filter-group { display: flex; flex-direction: column; }
+        .filter-group label { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 4px; }
+        .filter-group select, .filter-group input {
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            padding: 8px 12px;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        /* ===== STATS ===== */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 16px;
+            text-align: center;
+        }
+        .stat-value { font-size: 1.6rem; font-weight: 700; margin-bottom: 4px; }
+        .stat-label { font-size: 0.8rem; color: var(--text-secondary); }
+        .stat-total .stat-value { color: var(--accent-blue); }
+        .stat-ok .stat-value { color: var(--accent-green); }
+        .stat-corrigido .stat-value { color: var(--accent-orange); }
+        .stat-lotada .stat-value { color: var(--accent-red); }
+
+        /* ===== GRAPHS ===== */
+        .graphs {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        .chart-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 16px;
+        }
+        .chart-card h3 { font-size: 1rem; margin-bottom: 12px; }
+
+        /* ===== TABLE ===== */
+        .table-container {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--glass-border); }
+        th { background: rgba(0,0,0,0.2); position: sticky; top: 0;  }
+        tr:hover { background: rgba(255,255,255,0.05); }
+
+        /* ===== ACTIONS ===== */
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 16px;
+            border-radius: var(--radius);
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: var(--transition);
+        }
+        .btn-export { background: var(--accent-blue); color: white; }
+        .btn-export:hover { background: #00a0c0; }
+        .btn-pdf { background: var(--accent-purple); color: white; }
+        .btn-pdf:hover { background: #6b25c2; }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .filters { grid-template-columns: 1fr; }
+            .graphs { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Relatório de Bipagem</h1>
+            <p>Dados sincronizados entre todas as abas</p>
+        </div>
+
+        <div class="actions">
+            <button class="btn btn-export" onclick="exportCSV()">📥 Exportar CSV</button>
+            <button class="btn btn-pdf" onclick="exportPDF()">📄 Exportar PDF</button>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters">
+            <div class="filter-group">
+                <label>Data</label>
+                <input type="date" id="filterDate">
+            </div>
+            <div class="filter-group">
+                <label>Rota</label>
+                <select id="filterRota">
+                    <option value="">Todas</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Justificativa</label>
+                <select id="filterJustificativa">
+                    <option value="">Todas</option>
+                    <option value="OK">OK</option>
+                    <option value="CORRIGIDO ERRO OPERACIONAL">Corrigido</option>
+                    <option value="VAGA LOTADA">Vaga Lotada</option>
+                    <option value="NÃO ENCONTRADO">Não Encontrado</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-bar">
+            <div class="stat-card stat-total">
+                <div class="stat-value" id="statTotal">0</div>
+                <div class="stat-label">Total Bipados</div>
+            </div>
+            <div class="stat-card stat-ok">
+                <div class="stat-value" id="statOK">0</div>
+                <div class="stat-label">✅ OK</div>
+            </div>
+            <div class="stat-card stat-corrigido">
+                <div class="stat-value" id="statCorrigido">0</div>
+                <div class="stat-label">🔧 Corrigido</div>
+            </div>
+            <div class="stat-card stat-lotada">
+                <div class="stat-value" id="statLotada">0</div>
+                <div class="stat-label">🚫 Vaga Lotada</div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="graphs">
+            <div class="chart-card">
+                <h3>📊 Distribuição por Justificativa</h3>
+                <canvas id="chartJustificativa"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>📈 Pacotes por Rota</h3>
+                <canvas id="chartRota"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>📅 Evolução Diária</h3>
+                <canvas id="chartEvolucao"></canvas>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="table-container">
+            <table id="relatorioTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nome</th>
+                        <th>Vaga Bipada</th>
+                        <th>Vaga Certa</th>
+                        <th>Rota</th>
+                        <th>Justificativa</th>
+                        <th>Horário</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // ===== DATA LOADING =====
+        const STORAGE_KEY_HISTORY = 'bipagem_history';
+        let allRecords = [];
+
+        function loadData() {
+            // Try localStorage
+            const local = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || '[]');
+            allRecords = [...local];
+
+            // Try BroadcastChannel sync (if other tabs are open)
+            const channel = new BroadcastChannel('bipagem_channel');
+            channel.postMessage({ type: 'sync' });
+
+            // Wait a bit for sync
+            setTimeout(() => {
+                renderAll();
+            }, 800);
+        }
+
+        // ===== RENDER =====
+        function renderAll() {
+            // Stats
+            const total = allRecords.length;
+            const ok = allRecords.filter(r => r.justificativa === 'OK').length;
+            const corrigido = allRecords.filter(r => r.justificativa === 'CORRIGIDO ERRO OPERACIONAL').length;
+            const lotada = allRecords.filter(r => r.justificativa === 'VAGA LOTADA').length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statOK').textContent = ok;
+            document.getElementById('statCorrigido').textContent = corrigido;
+            document.getElementById('statLotada').textContent = lotada;
+
+            // Populate filters
+            const rotas = [...new Set(allRecords.map(r => r.rota || '—'))].sort();
+            const selectRota = document.getElementById('filterRota');
+            selectRota.innerHTML = '<option value="">Todas</option>' + rotas.map(r => `<option value="${r}">${r}</option>`).join('');
+
+            // Initial render
+            applyFilters();
+            renderCharts();
+        }
+
+        // ===== FILTERS =====
+        document.getElementById('filterDate').addEventListener('change', applyFilters);
+        document.getElementById('filterRota').addEventListener('change', applyFilters);
+        document.getElementById('filterJustificativa').addEventListener('change', applyFilters);
+
+        function applyFilters() {
+            const date = document.getElementById('filterDate').value;
+            const rota = document.getElementById('filterRota').value;
+            const just = document.getElementById('filterJustificativa').value;
+
+            let filtered = allRecords.filter(r => {
+                if (date && !r.timestamp.startsWith(date)) return false;
+                if (rota && r.rota !== rota) return false;
+                if (just && r.justificativa !== just) return false;
+                return true;
+            });
+
+            renderTable(filtered);
+            renderCharts(filtered);
+        }
+
+        // ===== TABLE RENDER =====
+        function renderTable(records) {
+            const tbody = document.querySelector('#relatorioTable tbody');
+            if (records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 40px;">Nenhum registro encontrado.</td></tr>';
+                return;
+            }
+
+            let html = '';
+            records.forEach(r => {
+                const date = new Date(r.timestamp);
+                html += `<tr>
+                    <td>${r.id}</td>
+                    <td>${r.nome || '—'}</td>
+                    <td>${r.vaga_bipada || '—'}</td>
+                    <td>${r.vaga_certa || '—'}</td>
+                    <td>${r.rota || '—'}</td>
+                    <td><span style="background:rgba(255,255,255,0.1);padding:2px 8px;border-radius:4px">${r.justificativa}</span></td>
+                    <td>${date.toLocaleString('pt-BR')}</td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // ===== CHARTS =====
+        let chartJustificativa, chartRota, chartEvolucao;
+
+        function renderCharts(records = allRecords) {
+            // Justificativas
+            const justCounts = {};
+            records.forEach(r => {
+                justCounts[r.justificativa] = (justCounts[r.justificativa] || 0) + 1;
+            });
+
+            if (chartJustificativa) chartJustificativa.destroy();
+            chartJustificativa = new Chart(document.getElementById('chartJustificativa'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(justCounts),
+                    datasets: [{
+                        data: Object.values(justCounts),
+                        backgroundColor: ['#00c853', '#ff9800', '#f44336', '#6a6a80']
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { labels: { color: '#e8e8f0' } } } }
+            });
+
+            // Rotas
+            const rotaCounts = {};
+            records.forEach(r => {
+                const rName = r.rota || '—';
+                rotaCounts[rName] = (rotaCounts[rName] || 0) + 1;
+            });
+            const rotaLabels = Object.keys(rotaCounts).slice(0, 10);
+            const rotaData = Object.values(rotaCounts).slice(0, 10);
+
+            if (chartRota) chartRota.destroy();
+            chartRota = new Chart(document.getElementById('chartRota'), {
+                type: 'bar',
+                data: {
+                    labels: rotaLabels,
+                    datasets: [{
+                        label: 'Pacotes',
+                        data: rotaData,
+                        backgroundColor: '#7b2ff7'
+                    }]
+                },
+                options: { responsive: true, scales: { y: { ticks: { color: '#a0a0b8' } }, x: { ticks: { color: '#a0a0b8' } } } }
+            });
+
+            // Evolução diária (últimos 7 dias)
+            const daily = {};
+            records.forEach(r => {
+                const d = r.timestamp.slice(0, 10);
+                daily[d] = (daily[d] || 0) + 1;
+            });
+            const dates = Object.keys(daily).sort().slice(-7);
+            const counts = dates.map(d => daily[d]);
+
+            if (chartEvolucao) chartEvolucao.destroy();
+            chartEvolucao = new Chart(document.getElementById('chartEvolucao'), {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: 'Bipagens',
+                        data: counts,
+                        borderColor: '#00f5d4',
+                        tension: 0.3,
+                        fill: true,
+                        backgroundColor: 'rgba(0, 245, 212, 0.1)'
+                    }]
+                },
+                options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { color: '#a0a0b8' } }, x: { ticks: { color: '#a0a0b8' } } } }
+            });
+        }
+
+        // ===== EXPORT CSV =====
+        function exportCSV() {
+            let csv = 'ID,Nome,Vaga Bipada,Vaga Certa,Rota,Justificativa,Horário\n';
+            allRecords.forEach(r => {
+                csv += `"${r.id}","${r.nome || '—'}","${r.vaga_bipada || '—'}","${r.vaga_certa || '—'}","${r.rota || '—'}","${r.justificativa}","${new Date(r.timestamp).toLocaleString('pt-BR')}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `relatorio_bipagem_${new Date().toISOString().slice(0,10)}.csv`;
+            link.click();
+            alert('✅ CSV exportado!');
+        }
+
+        // ===== EXPORT PDF =====
+        function exportPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            // Title
+            doc.setFontSize(18);
+            doc.setTextColor(0, 180, 216);
+            doc.text('Relatório de Bipagem', 105, 20, { align: 'center' });
+
+            // Stats
+            doc.setFontSize(12);
+            doc.setTextColor(232, 232, 240);
+            doc.text(`Total: ${allRecords.length} | OK: ${allRecords.filter(r => r.justificativa === 'OK').length} | Corrigido: ${allRecords.filter(r => r.justificativa === 'CORRIGIDO ERRO OPERACIONAL').length} | Vaga Lotada: ${allRecords.filter(r => r.justificativa === 'VAGA LOTADA').length}`, 105, 35, { align: 'center' });
+
+            // Table
+            const tableData = allRecords.map(r => [
+                r.id,
+                r.nome || '—',
+                r.vaga_bipada || '—',
+                r.vaga_certa || '—',
+                r.rota || '—',
+                r.justificativa,
+                new Date(r.timestamp).toLocaleString('pt-BR')
+            ]);
+
+            doc.autoTable({
+                startY: 45,
+                head: [['ID', 'Nome', 'Vaga Bipada', 'Vaga Certa', 'Rota', 'Justificativa', 'Horário']],
+                body: tableData,
+                theme: 'grid',
+                headStyles: { fillColor: [0, 180, 216] },
+                columnStyles: { 0: { cellWidth: 25 }, 5: { cellWidth: 40 } }
+            });
+
+            // Save
+            doc.save(`relatorio_bipagem_${new Date().toISOString().slice(0,10)}.pdf`);
+            alert('✅ PDF exportado!');
+        }
+
+        // ===== INITIAL LOAD =====
+        window.addEventListener('load', loadData);
+    </script>
+</body>
+</html>

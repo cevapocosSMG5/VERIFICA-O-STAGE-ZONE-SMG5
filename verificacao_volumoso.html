@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sistema de Bipagem — Centro de Distribuição</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #0a0a1a; --bg-secondary: #12122a;
+            --glass-bg: rgba(255,255,255,0.06); --glass-border: rgba(255,255,255,0.1);
+            --glass-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            --accent-blue: #00b4d8; --accent-cyan: #00f5d4; --accent-purple: #7b2ff7;
+            --accent-green: #00c853; --accent-orange: #ff9800; --accent-red: #f44336;
+            --text-primary: #e8e8f0; --text-secondary: #a0a0b8; --text-muted: #6a6a80;
+            --radius: 16px; --radius-sm: 10px;
+            --transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, var(--bg-primary) 0%, #0d0d2b 50%, #1a0a2e 100%);
+            color: var(--text-primary); min-height: 100vh; line-height: 1.6;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 16px 12px 40px; }
+
+        /* ===== HEADER ===== */
+        .header { text-align: center; margin-bottom: 24px; }
+        .header h1 { font-size: 1.6rem; margin-bottom: 6px; }
+        .header p { color: var(--text-secondary); font-size: 0.9rem; }
+
+        /* ===== STORAGE BADGE ===== */
+        .storage-badge {
+            display: inline-block;
+            background: rgba(0, 180, 216, 0.1);
+            color: var(--accent-cyan);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            margin-top: 8px;
+        }
+
+        /* ===== UPLOAD SECTION ===== */
+        .upload-section {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 24px;
+        }
+        .btn-upload {
+            background: var(--accent-blue);
+            color: white;
+            padding: 10px 16px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: var(--transition);
+        }
+        .btn-upload:hover { background: #00a0c0; transform: translateY(-1px); }
+        .btn-upload input[type="file"] { display: none; }
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--glass-bg);
+            padding: 10px 14px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--glass-border);
+            min-width: 220px;
+        }
+        .file-info span:first-child { font-size: 1.2rem; }
+
+        /* ===== STATS BAR ===== */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-sm);
+            padding: 14px;
+            text-align: center;
+            transition: var(--transition);
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: var(--glass-shadow); }
+        .stat-value { font-size: 1.8rem; font-weight: 700; margin-bottom: 4px; }
+        .stat-label { font-size: 0.8rem; color: var(--text-secondary); }
+        .stat-total .stat-value { color: var(--accent-blue); }
+        .stat-bipados .stat-value { color: var(--accent-green); }
+        .stat-pendentes .stat-value { color: var(--accent-orange); }
+        .stat-nao-encontrados .stat-value { color: var(--accent-red); }
+
+        /* ===== MAIN GRID ===== */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 900px) {
+            .main-grid { grid-template-columns: 1fr; }
+        }
+
+        /* ===== SCAN CARD ===== */
+        .scan-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: var(--glass-shadow);
+        }
+        .scan-card h2 { font-size: 1.2rem; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .scan-input-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .scan-input {
+            flex: 1;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-sm);
+            padding: 12px 14px;
+            color: var(--text-primary);
+            font-size: 1rem;
+            outline: none;
+            transition: var(--transition);
+        }
+        .scan-input:focus { border-color: var(--accent-cyan); box-shadow: 0 0 0 2px rgba(0,245,212,0.2); }
+        .btn-scan {
+            background: var(--accent-green);
+            color: white;
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 0 20px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .btn-scan:hover { background: #00b84a; }
+        .btn-scan:disabled { background: var(--text-muted); cursor: not-allowed; }
+        .btn-scan.scanning { background: var(--accent-orange); }
+        .btn-scan.scanning:hover { background: #e68a00; }
+
+        /* ===== QR CODE BUTTON ===== */
+        .btn-scan-qr {
+            background: var(--accent-purple);
+            color: white;
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 0 12px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-scan-qr:hover { background: #6b25c2; }
+
+        /* ===== RESULT PANEL ===== */
+        .result-panel {
+            background: rgba(0,0,0,0.2);
+            border-radius: var(--radius-sm);
+            padding: 16px;
+            min-height: 120px;
+            display: none;
+        }
+        .result-panel.visible { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .result-id { font-size: 1.1rem; font-weight: 700; color: var(--accent-cyan); }
+        .result-status { font-size: 0.85rem; padding: 4px 10px; border-radius: 20px; font-weight: 600; }
+        .status-ok { background: rgba(0,200,83,0.15); color: var(--accent-green); }
+        .status-dup { background: rgba(255,152,0,0.15); color: var(--accent-orange); }
+        .status-nf { background: rgba(244,67,54,0.15); color: var(--accent-red); }
+        .result-details { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+        .detail-item { background: rgba(255,255,255,0.05); padding: 8px 10px; border-radius: 8px; font-size: 0.9rem; }
+        .detail-label { color: var(--text-secondary); font-size: 0.75rem; display: block; margin-bottom: 2px; }
+        .detail-value { font-weight: 600; }
+        .justificativa-group { display: flex; gap: 8px; }
+        .btn-just {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: var(--radius-sm);
+            background: rgba(255,255,255,0.08);
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: var(--transition);
+        }
+        .btn-just:hover { background: rgba(255,255,255,0.15); }
+        .btn-just.ok { background: rgba(0,200,83,0.15); }
+        .btn-just.corrigido { background: rgba(255,152,0,0.15); }
+        .btn-just.vaga-lotada { background: rgba(244,67,54,0.15); }
+        .btn-just.nao-encontrado { background: rgba(106,106,128,0.15); }
+
+        /* ===== BASE PANEL ===== */
+        .base-panel {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: var(--glass-shadow);
+        }
+        .base-panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .base-panel-header h2 { font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+        .base-count { font-size: 0.85rem; color: var(--text-secondary); background: rgba(255,255,255,0.08); padding: 2px 8px; border-radius: 12px; }
+        .base-search {
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-sm);
+            padding: 8px 12px;
+            color: var(--text-primary);
+            width: 220px;
+            outline: none;
+        }
+        .base-table-wrapper {
+            max-height: 320px;
+            overflow-y: auto;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--glass-border);
+        }
+        .base-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .base-table th, .base-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--glass-border); }
+        .base-table th { background: rgba(0,0,0,0.2); position: sticky; top: 0;  }
+        .base-table tr:hover { background: rgba(255,255,255,0.05); }
+        .base-empty, .no-history { text-align: center; padding: 40px 20px; color: var(--text-muted); font-style: italic; }
+
+        /* ===== HISTORY SECTION ===== */
+        .history-section {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: var(--glass-shadow);
+        }
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .history-header h2 { font-size: 1.2rem; }
+        .history-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-export, .btn-clear-history {
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: var(--transition);
+        }
+        .btn-export { background: var(--accent-blue); color: white; }
+        .btn-clear-history { background: var(--accent-red); color: white; }
+        .btn-export:hover { background: #00a0c0; }
+        .btn-clear-history:hover { background: #d32f2f; }
+
+        /* ===== TOAST ===== */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .toast {
+            background: rgba(0,0,0,0.85);
+            color: white;
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+            font-size: 0.9rem;
+            animation: slideIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .toast.error { border-left: 4px solid var(--accent-red); }
+        .toast.success { border-left: 4px solid var(--accent-green); }
+        .toast.warning { border-left: 4px solid var(--accent-orange); }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* ===== SESSIONS / HH MODE ===== */
+        .sessions-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 4px;
+        }
+        .session-btn {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            white-space: nowrap;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .session-btn.active { background: var(--accent-purple); border-color: var(--accent-purple); }
+        .session-btn:hover:not(.active) { background: rgba(255,255,255,0.15); }
+        .btn-fullscreen {
+            background: var(--accent-cyan);
+            color: #000;
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 8px 14px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-fullscreen:hover { background: #00e0c4; }
+        .btn-fullscreen.active { background: var(--accent-red); color: white; }
+
+        /* ===== QR CODE MODAL ===== */
+        .qr-modal {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.9);
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .qr-modal.visible { display: flex; }
+        .qr-modal h3 { margin-bottom: 16px; color: white; }
+        #qr-reader { width: 100%; max-width: 400px; border-radius: var(--radius); overflow: hidden; }
+        .qr-controls {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .qr-btn {
+            background: var(--accent-blue);
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .qr-btn.secondary { background: var(--text-muted); }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .scan-input-group { flex-direction: column; }
+            .scan-input, .btn-scan, .btn-scan-qr { width: 100%; }
+            .btn-scan-qr { margin-top: 8px; }
+            .base-search { width: 100%; }
+            .history-actions { flex-direction: column; }
+            .btn-export, .btn-clear-history { width: 100%; justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="container">
+        <div class="header">
+            <h1>📦 Sistema de Bipagem</h1>
+            <p>Centro de Distribuição — Controle de Pacotes</p>
+            <div class="storage-badge" id="storageBadge">💾 Dados salvos neste navegador</div>
+        </div>
+
+        <!-- Sessions Bar -->
+        <div class="sessions-bar" id="sessionsBar">
+            <button class="session-btn active" data-session="default">
+                👤 Goleiro 1
+            </button>
+            <button class="session-btn" data-session="g2">
+                👤 Goleiro 2
+            </button>
+            <button class="session-btn" data-session="g3">
+                👤 Goleiro 3
+            </button>
+            <button class="btn-fullscreen" id="btnFullscreen">
+                🖥️ Tela Cheia
+            </button>
+        </div>
+
+        <div class="upload-section">
+            <label class="btn-upload">
+                📂 Carregar Arquivo CSV
+                <input type="file" id="fileInput" accept=".csv,.txt">
+            </label>
+            <div class="file-info" id="fileInfo"><span>📄</span><span id="fileName">Nenhum arquivo carregado</span></div>
+        </div>
+
+        <!-- Stats Bar -->
+        <div class="stats-bar">
+            <div class="stat-card stat-total">
+                <div class="stat-value" id="statTotal">0</div>
+                <div class="stat-label">Total na Base</div>
+            </div>
+            <div class="stat-card stat-bipados">
+                <div class="stat-value" id="statBipados">0</div>
+                <div class="stat-label">Bipados</div>
+            </div>
+            <div class="stat-card stat-pendentes">
+<!-- Scan Card -->
+        <div class="scan-card">
+            <h2>📷 Escanear Pacote</h2>
+            <div class="scan-input-group">
+                <input type="text" class="scan-input" id="scanInput" placeholder="Digite ou escaneie o ID do pacote..." autocomplete="off">
+                <button class="btn-scan" id="btnBipar">Bipar</button>
+                <button class="btn-scan-qr" id="btnScanQR">📷 QR</button>
+            </div>
+            <div class="result-panel" id="resultPanel">
+                <div class="result-header">
+                    <span class="result-id" id="resultId">—</span>
+                    <span class="result-status" id="resultStatus">—</span>
+                </div>
+                <div class="result-details">
+                    <div class="detail-item">
+                        <span class="detail-label">Nome</span>
+                        <span class="detail-value" id="resultNome">—</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Vaga Bipada</span>
+                        <span class="detail-value" id="resultVagaBipada">—</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Vaga Certa</span>
+                        <span class="detail-value" id="resultVagaCerta">—</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Rota</span>
+                        <span class="detail-value" id="resultRota">—</span>
+                    </div>
+                </div>
+                <div class="justificativa-group">
+                    <button class="btn-just ok" data-just="OK">✅ OK</button>
+                    <button class="btn-just corrigido" data-just="CORRIGIDO ERRO OPERACIONAL">🔧 Corrigido</button>
+                    <button class="btn-just vaga-lotada" data-just="VAGA LOTADA">🚫 Lotada</button>
+                    <button class="btn-just nao-encontrado" data-just="NÃO ENCONTRADO">❌ Não encontrado</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Base Panel -->
+        <div class="base-panel" id="basePanel">
+            <div class="base-panel-header">
+                <h2>📋 IDs na Base <span class="base-count" id="baseCount">0</span></h2>
+                <input type="text" class="base-search" id="baseSearch" placeholder="🔍 Buscar ID, vaga ou descrição...">
+            </div>
+            <div class="base-table-wrapper" id="baseTableWrapper">
+                <div class="base-empty">Carregue um arquivo CSV para ver os IDs.</div>
+            </div>
+        </div>
+
+        <!-- History Section -->
+        <div class="history-section">
+            <div class="history-header">
+                <h2>📝 Histórico — <span id="sessionName">Goleiro 1</span></h2>
+                <div class="history-actions">
+                    <button class="btn-export" id="btnExport">📥 Exportar CSV</button>
+                    <button class="btn-clear-history" id="btnClearHistory">🗑️ Limpar Histórico</button>
+                    <button class="btn-export" id="btnReport">📊 Relatório</button>
+                </div>
+            </div>
+            <div id="historyContent"><div class="no-history">Nenhum registro.</div></div>
+        </div>
+    </div>
+
+    <!-- QR Modal -->
+    <div class="qr-modal" id="qrModal">
+        <h3>📷 Escaneie o QR Code ou Código de Barras</h3>
+        <div id="qr-reader"></div>
+        <div class="qr-controls">
+            <button class="qr-btn" id="btnToggleCamera">🔄 Trocar Câmera</button>
+            <button class="qr-btn secondary" id="btnCloseQR">❌ Cancelar</button>
+        </div>
+    </div>
+
+    <script>
+        // ===== STORAGE KEYS =====
+        const STORAGE_KEY_DB = 'bipagem_packageDB';
+        const STORAGE_KEY_BIPADOS = 'bipagem_bipados';
+        const STORAGE_KEY_HISTORY = 'bipagem_history';
+        const STORAGE_KEY_SESSIONS = 'bipagem_sessions';
+        const STORAGE_KEY_FULLSCREEN = 'bipagem_fullscreen';
+
+        // ===== STATE =====
+        let packageDB = new Map();
+        let bipados = new Set();
+        let historyRecords = [];
+        let currentSession = 'default';
+        let fullscreenMode = false;
+        let html5QrCode = null;
+        let currentCamera = 'environment'; // 'environment' (traseira) ou 'user' (frontal)
+
+        // ===== GRID DETECTION =====
+        const isGrid = typeof Grid !== 'undefined';
+
+        // ===== AUDIO CONTEXT (para sons sem carregar arquivos externos) =====
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+            if (type === 'ok') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'error') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.linearRampToValueAtTime(100, now + 0.2);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'duplicate') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.setValueAtTime(300, now + 0.1);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            } else if (type === 'success') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(800, now);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+        }
+
+        // ===== BROADCAST CHANNEL (com fallback para Grid) =====
+        let channel = null;
+        try {
+            channel = new BroadcastChannel('bipagem_channel');
+            channel.onmessage = function(event) {
+                const { type, payload } = event.data;
+                if (type === 'bipagem') {
+                    const { id, session, timestamp } = payload;
+                    if (bipados.has(id)) {
+                        showToast('⚠️ Pacote já foi bipado por outra aba.', 'warning');
+                        playSound('duplicate');
+                    } else {
+                        bipados.add(id);
+                        historyRecords.unshift({ id, justificativa: 'BIPADO REMOTAMENTE', timestamp });
+                        renderHistory();
+                        updateStats();
+                        saveToStorage();
+                        showToast('✅ Pacote bipado por outra aba.', 'success');
+                        playSound('success');
+                    }
+                } else if (type === 'sync') {
+                    // Sincronização completa
+                    if (payload.db) {
+                        packageDB = new Map(payload.db);
+                        renderBase();
+                    }
+                    if (payload.bipados) bipados = new Set(payload.bipados);
+                    if (payload.history) historyRecords = payload.history;
+                    updateStats();
+                    renderHistory();
+                }
+            };
+        } catch (e) {
+            console.warn('BroadcastChannel não suportado:', e);
+        }
+
+        // ===== SESSIONS =====
+        function loadSessions() {
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_SESSIONS) || '{}');
+            if (!saved[currentSession]) {
+                saved[currentSession] = {
+                    bipados: [],
+                    history: []
+                };
+            }
+            bipados = new Set(saved[currentSession].bipados || []);
+            historyRecords = saved[currentSession].history || [];
+            document.getElementById('sessionName').textContent = `Goleiro ${currentSession === 'default' ? '1' : currentSession.toUpperCase().replace('G', '')}`;
+            updateStats();
+            renderHistory();
+        }
+
+        function saveSessions() {
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_SESSIONS) || '{}');
+            saved[currentSession] = {
+                bipados: Array.from(bipados),
+                history: historyRecords
+            };
+            localStorage.setItem(STORAGE_KEY_SESSIONS, JSON.stringify(saved));
+        }
+
+        document.querySelectorAll('.session-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.session-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentSession = btn.dataset.session;
+                loadSessions();
+            });
+        });
+
+        // ===== FULLSCREEN (com fallback para Grid) =====
+        const btnFullscreen = document.getElementById('btnFullscreen');
+        btnFullscreen.addEventListener('click', () => {
+            if (!document.fullscreenEnabled) {
+                showToast('❌ Modo tela cheia não suportado neste navegador.', 'error');
+                return;
+            }
+            fullscreenMode = !fullscreenMode;
+            if (fullscreenMode) {
+                document.documentElement.requestFullscreen().catch(() => {});
+                btnFullscreen.classList.add('active');
+                btnFullscreen.textContent = '❌ Sair Tela Cheia';
+                document.body.style.overflow = 'hidden';
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+                btnFullscreen.classList.remove('active');
+                btnFullscreen.textContent = '🖥️ Tela Cheia';
+                document.body.style.overflow = '';
+            }
+        });
+
+        // ===== UPLOAD & PARSING =====
+        const fileInput = document.getElementById('fileInput');
+        const fileNameSpan = document.getElementById('fileName');
+        const baseTableWrapper = document.getElementById('baseTableWrapper');
+
+        fileInput.addEventListener('change', function(e) {
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        });
+
+        function handleFile(file) {
+            tryRead(file, 'UTF-8', function(text) {
+                if (!text || text.trim().length === 0) {
+                    showToast('❌ Arquivo vazio.', 'error');
+                    return;
+                }
+
+                // Tenta UTF-8 primeiro
+                let db = parseCSVRobust(text, file.name);
+                if (db.size === 0) {
+                    // Fallback para ISO-8859-1
+                    tryRead(file, 'ISO-8859-1', function(textISO) {
+                        if (!textISO) {
+                            showToast('❌ Erro ao ler arquivo.', 'error');
+                            return;
+                        }
+                        db = parseCSVRobust(textISO, file.name);
+                        if (db.size === 0) {
+                            showToast('❌ Nenhum ID válido encontrado no arquivo.', 'error');
+                            return;
+                        }
+                        finalizeLoad(db, file.name);
+                    });
+                } else {
+                    finalizeLoad(db, file.name);
+                }
+            });
+        }
+
+        function tryRead(file, encoding, callback) {
+            const reader = new FileReader();
+            reader.onload = function(e) { callback(e.target.result); };
+            reader.onerror = function() { callback(null); };
+            reader.readAsText(file, encoding);
+        }
+
+        function finalizeLoad(db, filename) {
+            packageDB = db;
+            fileNameSpan.textContent = filename;
+            renderBase();
+            updateStats();
+            showToast(`✅ ${packageDB.size} IDs carregados com sucesso!`, 'success');
+            playSound('success');
+        }
+
+        // ===== CSV PARSER ROBUSTO =====
+        function parseCSVRobust(text, filename) {
+            // 1. Remove BOM se presente
+            if (text.charCodeAt(0) === 0xFEFF) {
+                text = text.slice(1);
+            }
+
+            // 2. Normaliza quebras de linha
+            text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+            // 3. Separa linhas
+            const lines = text.split('\n').filter(l => l.trim() !== '');
+
+            if (lines.length < 2) {
+                showToast('❌ Arquivo vazio ou sem dados.', 'error');
+                return new Map();
+            }
+
+            // 4. Parse da primeira linha (cabeçalho) com suporte a aspas e vírgulas
+            const headers = parseCSVLine(lines[0]);
+
+            // 5. Normaliza nomes das colunas (remove acentos, minúsculas, remove espaços)
+            const normalizeHeader = h => h
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '') // remove acentos
+                .replace(/\s+/g, '_')
+                .replace(/-/g, '_');
+
+            const normalizedHeaders = headers.map(normalizeHeader);
+
+            // 6. Mapeamento de colunas para chaves padronizadas
+            const fieldAliases = {
+                'id': 'id',
+                'nome': 'nome',
+                'descricao': 'descricao',
+                'vaga_bipada': 'vaga_bipada',
+                'vaga_certa': 'vaga_certa',
+                'created_at_brt': 'created_at_brt'
+            };
+
+            const colMap = {};
+            normalizedHeaders.forEach((h, i) => {
+                if (fieldAliases[h]) colMap[i] = fieldAliases[h];
+            });
+
+            // 7. Processa os dados
+            const db = new Map();
+            for (let i = 1; i < lines.length; i++) {
+                const fields = parseCSVLine(lines[i]);
+                if (fields.length < 2) continue;
+
+                const rec = {
+                    id: '—',
+                    nome: '—',
+                    vaga_bipada: '—',
+                    vaga_certa: '—',
+                    descricao: '—',
+                    created_at_brt: '—'
+                };
+
+                for (let h = 0; h < fields.length; h++) {
+                    if (colMap[h]) {
+                        rec[colMap[h]] = fields[h] || '—';
+                    }
+                }
+
+                if (rec.id && rec.id !== '—') {
+                    db.set(rec.id, rec);
+                }
+            }
+
+            return db;
+        }
+
+        // ===== PARSER CSV COM SUPORTE A ASPAS E VÍRGULAS =====
+        function parseCSVLine(line) {
+            const fields = [];
+            let current = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < line.length; i++) {
+                const ch = line.charAt(i);
+
+                if (inQuotes) {
+                    if (ch === '"') {
+                        if (i + 1 < line.length && line.charAt(i + 1) === '"') {
+                            // Aspas duplas dentro de aspas: "" → "
+                            current += '"';
+                            i++;
+                        } else {
+                            inQuotes = false;
+                        }
+                    } else {
+                        current += ch;
+                    }
+                } else {
+                    if (ch === '"') {
+                        inQuotes = true;
+                    } else if (ch === ',') {
+                        fields.push(current.trim());
+                        current = '';
+                    } else {
+                        current += ch;
+                    }
+                }
+            }
+            fields.push(current.trim());
+            return fields;
+        }
+
+        function renderBase(filter = '') {
+            const wrapper = baseTableWrapper;
+            const filtered = [...packageDB.values()].filter(pkg =>
+                pkg.id.toLowerCase().includes(filter.toLowerCase()) ||
+                pkg.vaga_bipada.toLowerCase().includes(filter.toLowerCase()) ||
+                pkg.vaga_certa.toLowerCase().includes(filter.toLowerCase()) ||
+                pkg.nome.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            if (filtered.length === 0) {
+                wrapper.innerHTML = '<div class="base-empty">Nenhum ID encontrado.</div>';
+            } else {
+                let html = '<table class="base-table"><thead><tr><th>ID</th><th>Nome</th><th>Vaga Bipada</th><th>Vaga Certa</th><th>Rota</th></tr></thead><tbody>';
+                filtered.forEach(pkg => {
+                    const isBipado = bipados.has(pkg.id);
+                    html += `<tr style="${isBipado ? 'background:rgba(0,200,83,0.1);color:#00c853' : ''}">
+                        <td>${pkg.id}</td>
+                        <td>${pkg.nome}</td>
+                        <td>${pkg.vaga_bipada}</td>
+                        <td>${pkg.vaga_certa}</td>
+                        <td>${pkg.rota || '—'}</td>
+                    </tr>`;
+                });
+                html += '</tbody></table>';
+                wrapper.innerHTML = html;
+            }
+            document.getElementById('baseCount').textContent = packageDB.size;
+        }
+
+        document.getElementById('baseSearch').addEventListener('input', e => renderBase(e.target.value));
+
+        // ===== BIPAGEM =====
+        const scanInput = document.getElementById('scanInput');
+        const btnBipar = document.getElementById('btnBipar');
+        const resultPanel = document.getElementById('resultPanel');
+        const resultId = document.getElementById('resultId');
+        const resultStatus = document.getElementById('resultStatus');
+        const resultNome = document.getElementById('resultNome');
+        const resultVagaBipada = document.getElementById('resultVagaBipada');
+        const resultVagaCerta = document.getElementById('resultVagaCerta');
+        const resultRota = document.getElementById('resultRota');
+
+        function showResult(pkg, status, justificativa = null) {
+            resultPanel.classList.add('visible');
+            resultId.textContent = pkg.id;
+            resultNome.textContent = pkg.nome;
+            resultVagaBipada.textContent = pkg.vaga_bipada;
+            resultVagaCerta.textContent = pkg.vaga_certa;
+            resultRota.textContent = pkg.rota || '—';
+
+            if (status === 'ok') {
+                resultStatus.textContent = '✅ OK';
+                resultStatus.className = 'result-status status-ok';
+            } else if (status === 'duplicate') {
+                resultStatus.textContent = '⚠️ Já Bipado';
+                resultStatus.className = 'result-status status-dup';
+            } else if (status === 'not-found') {
+                resultStatus.textContent = '❌ Não encontrado';
+                resultStatus.className = 'result-status status-nf';
+            }
+
+            if (justificativa) {
+                bipados.add(pkg.id);
+                historyRecords.unshift({ id: pkg.id, justificativa, timestamp: new Date().toISOString() });
+                renderHistory();
+                saveSessions();
+                updateStats();
+                saveToStorage();
+                showToast(`✅ ${justificativa} aplicada!`, 'success');
+                playSound('ok');
+            }
+        }
+
+        function bipar(id) {
+            const pkg = packageDB.get(id);
+            if (!pkg) {
+                resultPanel.classList.add('visible');
+                resultId.textContent = id;
+                resultNome.textContent = '—';
+                resultVagaBipada.textContent = '—';
+                resultVagaCerta.textContent = '—';
+                resultRota.textContent = '—';
+                resultStatus.textContent = '❌ Não encontrado';
+                resultStatus.className = 'result-status status-nf';
+                showToast('❌ Pacote não encontrado na base.', 'error');
+                playSound('error');
+                return;
+            }
+
+            if (bipados.has(id)) {
+                showResult(pkg, 'duplicate');
+                showToast('⚠️ Pacote já foi bipado.', 'warning');
+                playSound('duplicate');
+                return;
+            }
+
+            showResult(pkg, 'ok');
+            bipados.add(id);
+            historyRecords.unshift({ id, justificativa: 'OK', timestamp: new Date().toISOString() });
+            renderHistory();
+            saveSessions();
+            updateStats();
+            saveToStorage();
+            showToast('✅ Pacote bipado com sucesso!', 'success');
+            playSound('ok');
+
+            // Broadcast para outras abas (só se estiver no navegador, não no Grid)
+            if (channel) {
+                channel.postMessage({
+                    type: 'bipagem',
+                    payload: { id, session: currentSession, timestamp: new Date().toISOString() }
+                });
+            }
+        }
+
+        btnBipar.addEventListener('click', () => {
+            const id = scanInput.value.trim();
+            if (id) bipar(id);
+        });
+
+        scanInput.addEventListener('keypress', e => {
+            if (e.key === 'Enter') {
+                const id = scanInput.value.trim();
+                if (id) bipar(id);
+            }
+        });
+
+        // ===== JUSTIFICATIVAS =====
+        document.querySelectorAll('.btn-just').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = resultId.textContent;
+                const just = btn.dataset.just;
+                if (id && packageDB.has(id)) {
+                    bipar(id);
+                    // Atualiza justificativa no histórico
+                    const record = historyRecords.find(r => r.id === id);
+                    if (record) record.justificativa = just;
+                    renderHistory();
+                    saveSessions();
+                    showToast(`✅ "${just}" aplicada!`, 'success');
+                    playSound('ok');
+                }
+            });
+        });
+
+        // ===== HISTORY =====
+        function renderHistory() {
+            const container = document.getElementById('historyContent');
+            if (historyRecords.length === 0) {
+                container.innerHTML = '<div class="no-history">Nenhum registro.</div>';
+                return;
+            }
+
+            let html = '<table class="base-table"><thead><tr><th>ID</th><th>Justificativa</th><th>Horário</th></tr></thead><tbody>';
+            historyRecords.forEach(r => {
+                const date = new Date(r.timestamp);
+                html += `<tr>
+                    <td>${r.id}</td>
+                    <td>${r.justificativa}</td>
+                    <td>${date.toLocaleString('pt-BR')}</
+                    </tr>`;
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        // ===== STATS =====
+        function updateStats() {
+            document.getElementById('statTotal').textContent = packageDB.size;
+            document.getElementById('statBipados').textContent = bipados.size;
+            document.getElementById('statPendentes').textContent = packageDB.size - bipados.size;
+            document.getElementById('statNaoEncontrados').textContent = 0;
+        }
+
+        // ===== TOAST =====
+        function showToast(msg, type) {
+            const container = document.getElementById('toastContainer');
+            const t = document.createElement('div');
+            t.className = `toast toast-${type}`;
+            t.textContent = msg;
+            container.appendChild(t);
+            setTimeout(() => { if (t.parentNode) t.remove(); }, 3500);
+        }
+
+        // ===== EXPORT CSV =====
+        document.getElementById('btnExport').addEventListener('click', () => {
+            let csv = 'ID,Justificativa,Horário\n';
+            historyRecords.forEach(r => {
+                csv += `"${r.id}","${r.justificativa}","${new Date(r.timestamp).toLocaleString('pt-BR')}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `bipagem_${currentSession}_${new Date().toISOString().slice(0,10)}.csv`;
+            link.click();
+            showToast('✅ CSV exportado!', 'success');
+        });
+
+        // ===== CLEAR HISTORY =====
+        document.getElementById('btnClearHistory').addEventListener('click', () => {
+            if (confirm('⚠️ Tem certeza que deseja limpar o histórico atual?')) {
+                historyRecords = [];
+                renderHistory();
+                saveSessions();
+                showToast('✅ Histórico limpo.', 'success');
+            }
+        });
+
+        // ===== REPORT BUTTON =====
+        document.getElementById('btnReport').addEventListener('click', () => {
+            window.open('relatorio.html', '_blank');
+        });
+
+        // ===== QR CODE SCANNER =====
+        const btnScanQR = document.getElementById('btnScanQR');
+        const qrModal = document.getElementById('qrModal');
+        const btnCloseQR = document.getElementById('btnCloseQR');
+        const btnToggleCamera = document.getElementById('btnToggleCamera');
+
+        btnScanQR.addEventListener('click', async () => {
+            qrModal.classList.add('visible');
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode('qr-reader');
+                try {
+                    await html5QrCode.start(
+                        { facingMode: currentCamera },
+                        { fps: 10, qrbox: { width: 250, height: 250 } },
+                        result => {
+                            html5QrCode.stop().then(() => {
+                                html5QrCode.clear();
+                                qrModal.classList.remove('visible');
+                                scanInput.value = result;
+                                bipar(result);
+                            }).catch(() => {});
+                        },
+                        errorMessage => { /* ignore */ }
+                    );
+                } catch (e) {
+                    showToast('❌ Câmera não disponível.', 'error');
+                    qrModal.classList.remove('visible');
+                }
+            }
+        });
+
+        btnCloseQR.addEventListener('click', () => {
+            if (html5QrCode) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    qrModal.classList.remove('visible');
+                }).catch(() => {});
+            } else {
+                qrModal.classList.remove('visible');
+            }
+        });
+
+        btnToggleCamera.addEventListener('click', () => {
+            currentCamera = currentCamera === 'environment' ? 'user' : 'environment';
+            if (html5QrCode) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    html5QrCode.start(
+                        { facingMode: currentCamera },
+                        { fps: 10, qrbox: { width: 250, height: 250 } },
+                        result => {
+                            html5QrCode.stop().then(() => {
+                                html5QrCode.clear();
+                                qrModal.classList.remove('visible');
+                                scanInput.value = result;
+                                bipar(result);
+                            }).catch(() => {});
+                        },
+                        errorMessage => { /* ignore */ }
+                    );
+                }).catch(() => {});
+            }
+        });
+
+        // ===== SAVE TO STORAGE =====
+        function saveToStorage() {
+            try {
+                var dbData = [];
+                packageDB.forEach(function(pkg) { dbData.push(pkg); });
+                localStorage.setItem(STORAGE_KEY_DB, JSON.stringify(dbData));
+                localStorage.setItem(STORAGE_KEY_BIPADOS, JSON.stringify(Array.from(bipados)));
+                localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(historyRecords));
+            } catch(e) {
+                console.error('Erro ao salvar dados:', e);
+                showToast('Erro ao salvar dados. Armazenamento cheio?', 'error');
+            }
+        }
+
+        // ===== LOAD FROM STORAGE ON INIT =====
+        window.addEventListener('load', () => {
+            // Restore sessions
+            loadSessions();
+
+            // Restore fullscreen
+            const savedFS = localStorage.getItem(STORAGE_KEY_FULLSCREEN);
+            if (savedFS === 'true') {
+                btnFullscreen.click();
+            }
+
+            // Restore DB (fallback)
+            try {
+                const savedDB = JSON.parse(localStorage.getItem(STORAGE_KEY_DB) || '[]');
+                if (savedDB.length > 0) {
+                    packageDB = new Map(savedDB.map(p => [p.id, p]));
+                    renderBase();
+                    updateStats();
+                }
+            } catch (e) {}
+        });
+
+        // ===== SYNC ON STORAGE CHANGE =====
+        window.addEventListener('storage', e => {
+            if (e.key === STORAGE_KEY_DB || e.key === STORAGE_KEY_BIPADOS || e.key === STORAGE_KEY_HISTORY) {
+                // Trigger sync (só se estiver no navegador, não no Grid)
+                if (channel) channel.postMessage({ type: 'sync' });
+            }
+        });
+
+        // ===== INITIAL SYNC REQUEST =====
+        setTimeout(() => {
+            if (channel) channel.postMessage({ type: 'sync' });
+        }, 500);
+    </script>
+</body>
+</html>
